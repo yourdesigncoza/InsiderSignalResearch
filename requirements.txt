@@ -1,0 +1,14 @@
+pandas
+sqlalchemy
+psycopg2-binary
+python-dotenv
+rich
+tabulate
+python-dateutil
+structlog>=25.1.0
+pydantic
+requests
+yfinance
+anthropic
+instructor
+pytest
