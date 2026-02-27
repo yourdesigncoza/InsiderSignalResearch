@@ -22,6 +22,9 @@ class SignalFilter:
     max_total_value: Optional[float] = None
     blocked_sectors: Optional[list[int]] = None  # SIC codes
     require_officer: bool = False
+    min_price: Optional[float] = None  # min price_at_entry
+    max_price: Optional[float] = None  # max price_at_entry
+    max_trades_per_insider: Optional[float] = None
     # Escape hatch for complex filters — callable(signal_dict) -> bool
     custom_filter_fn: Optional[Callable[[dict], bool]] = None
 
@@ -58,6 +61,18 @@ class SignalFilter:
             except (ValueError, TypeError):
                 sic = None
             if sic is not None and sic in self._blocked_set:
+                return False
+
+        price = signal.get("price_at_entry")
+        if price is not None:
+            if self.min_price is not None and price < self.min_price:
+                return False
+            if self.max_price is not None and price > self.max_price:
+                return False
+
+        tpi = signal.get("trades_per_insider")
+        if tpi is not None and self.max_trades_per_insider is not None:
+            if tpi > self.max_trades_per_insider:
                 return False
 
         if self.require_officer:
