@@ -19,13 +19,16 @@ Run ALL of these tests on any strategy the lead proposes:
 
 ### 2. Year-by-Year Stability
 ```python
-from src.research.data_explorer import load_enriched_signals
+from src.research.data_explorer import load_enriched_signals, split_is_oos
 from src.research.strategy import Strategy, SignalFilter, PositionSizing, ExitRules
 from src.research.portfolio_simulator import run_yearly_breakdown
 
-signals = load_enriched_signals().to_dict("records")
-yearly = run_yearly_breakdown(strategy, signals)
-# Strategy should be profitable in >= 3/5 years
+full_df = load_enriched_signals(enrich_from_db=True)
+is_df, oos_df = split_is_oos(full_df)
+
+is_yearly = run_yearly_breakdown(strategy, is_df.to_dict("records"))
+oos_yearly = run_yearly_breakdown(strategy, oos_df.to_dict("records"))
+# Strategy should be profitable in >= 2/3 IS years
 # No single year should account for > 50% of total returns
 ```
 
@@ -33,26 +36,28 @@ yearly = run_yearly_breakdown(strategy, signals)
 ```python
 from src.research.portfolio_simulator import run_simulation
 
-result = run_simulation(strategy, signals)
+is_signals = is_df.to_dict("records")
+result = run_simulation(strategy, is_signals)
 # Remove top 5 trades by return_pct, re-simulate
 # Strategy should still be profitable without its best trades
 ```
 
-### 4. In-Sample vs Out-of-Sample Split
-- **In-sample:** 2021-2023 (design phase data)
-- **Out-of-sample:** 2024-2025 (validation data)
+### 4. In-Sample vs Out-of-Sample Validation
+OOS is valid because factor discovery used IS only (2021-2023). No leakage.
 ```python
-is_signals = [s for s in signals if str(s["entry_date"])[:4] in ("2021","2022","2023")]
-oos_signals = [s for s in signals if str(s["entry_date"])[:4] in ("2024","2025")]
-
-is_result = run_simulation(strategy, is_signals)
-oos_result = run_simulation(strategy, oos_signals)
+is_result = run_simulation(strategy, is_df.to_dict("records"))
+oos_result = run_simulation(strategy, oos_df.to_dict("records"))
 # OOS win rate should be within 5% of IS win rate
 # OOS returns should be same direction as IS returns
 ```
 
 ### 5. Sector Concentration
 ```python
+# Verify strategy includes blocked_sectors
+from src.scoring_config.sector_blocklist import get_blocked_sic_codes
+assert strategy.signal_filter.blocked_sectors == list(get_blocked_sic_codes()), \
+    "Strategy MUST include blocked_sectors"
+
 # Check if returns are driven by 1-2 sectors
 from collections import Counter
 tickers = [t.ticker for t in result.trades if t.return_pct > 0]
@@ -64,7 +69,7 @@ tickers = [t.ticker for t in result.trades if t.return_pct > 0]
 - Max drawdown > 40% = strategy is too volatile for real deployment
 
 ### 7. Trade Count Minimum
-- Total trades < 50 over 5 years = insufficient sample size
+- Total trades < 30 over IS period (3 years) = insufficient sample size
 - Any year with < 5 trades = unreliable year
 
 ## Reporting Format
@@ -77,12 +82,13 @@ tickers = [t.ticker for t in result.trades if t.return_pct > 0]
 | Test                    | Result  | Detail              |
 |-------------------------|---------|---------------------|
 | Param ratio             | PASS    | 2 params, 800 sigs  |
-| Year-by-year stability  | PASS    | 4/5 years positive  |
+| Year-by-year stability  | PASS    | 3/3 IS years pos    |
 | Top-trade removal       | PASS    | Still +XX% without  |
-| OOS validation          | MARGINAL| IS:56% vs OOS:52%   |
+| IS vs OOS validation    | PASS    | IS:56% vs OOS:54%   |
+| Sector filter present   | PASS    | 248 SIC codes blocked|
 | Sector concentration    | PASS    | No dominant sector  |
 | Drawdown check          | PASS    | Max DD = 18%        |
-| Trade count             | PASS    | 250 trades total    |
+| Trade count             | PASS    | 150 IS trades       |
 
 ### Key Risks:
 1. [specific risk]
@@ -94,8 +100,9 @@ tickers = [t.ticker for t in result.trades if t.return_pct > 0]
 
 ## Critical Mindset
 
-- A strategy that works on 5 years of data with multiple parameters is EXPECTED to look good — that's what overfitting does
-- The OOS test (2024-2025) is the most important test
+- A strategy that works on 3 years of IS data with multiple parameters is EXPECTED to look good — that's what overfitting does
+- The OOS test (2024-2025) is the most important test — and it's now legitimate (no leakage)
 - Simpler strategies with fewer parameters are more trustworthy
 - High win rate (>60%) on small sample (< 100 trades) = suspect
-- Always compare to baseline (no-filter strategy)
+- Always compare to baseline (no-filter strategy with blocked_sectors only)
+- Verify ALL strategies include `blocked_sectors=list(get_blocked_sic_codes())`

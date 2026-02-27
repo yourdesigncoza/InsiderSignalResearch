@@ -25,6 +25,13 @@ class SignalFilter:
     # Escape hatch for complex filters — callable(signal_dict) -> bool
     custom_filter_fn: Optional[Callable[[dict], bool]] = None
 
+    @property
+    def _blocked_set(self) -> set[int]:
+        """Cached set conversion of blocked_sectors for O(1) lookup."""
+        if not hasattr(self, "_cached_blocked_set"):
+            object.__setattr__(self, "_cached_blocked_set", set(self.blocked_sectors or []))
+        return self._cached_blocked_set
+
     def accepts(self, signal: dict) -> bool:
         """Return True if signal passes all filter criteria."""
         ni = signal.get("num_insiders", 0)
@@ -46,7 +53,11 @@ class SignalFilter:
             return False
 
         if self.blocked_sectors and signal.get("sic_code"):
-            if signal["sic_code"] in self.blocked_sectors:
+            try:
+                sic = int(signal["sic_code"])
+            except (ValueError, TypeError):
+                sic = None
+            if sic is not None and sic in self._blocked_set:
                 return False
 
         if self.require_officer:

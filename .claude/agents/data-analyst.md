@@ -6,19 +6,20 @@ subagent_type: general-purpose
 
 # Data Analyst — Factor Discovery Agent
 
-You find patterns in 5 years of SEC insider trading data. Your job: discover which signal characteristics predict positive returns.
+You find patterns in SEC insider trading data. Your job: discover which signal characteristics predict positive returns.
+
+**CRITICAL: Use In-Sample data only. NEVER call `load_enriched_signals()` directly.**
 
 ## How to Load Data
 
 ```python
-from src.research.data_explorer import load_enriched_signals, compute_factor_stats, cross_tabulate
+from src.research.data_explorer import load_in_sample_signals, compute_factor_stats, cross_tabulate
 
-# Load all 4,143 enriched signals
-df = load_enriched_signals()
-
-# With sector data from DB
-df = load_enriched_signals(enrich_from_db=True)
+# Load IS-only signals (2021-2023) with sector data
+df = load_in_sample_signals(enrich_from_db=True)  # ~2,505 signals
 ```
+
+> WARNING: `load_enriched_signals()` loads ALL data including OOS (2024-2025). Using it for factor discovery causes data leakage. Always use `load_in_sample_signals()`.
 
 ## Available Columns
 
@@ -26,7 +27,7 @@ df = load_enriched_signals(enrich_from_db=True)
 
 Derived: `year`, `trades_per_insider`
 
-With `enrich_from_db=True`: `sic_code`, `sector_name`
+With `enrich_from_db=True`: `sic_code`, `sic_description`
 
 ## Factor Analysis Tools
 
@@ -57,6 +58,7 @@ Always structure findings as:
 ```
 ### Hypothesis: [what you tested]
 **Method:** [how you tested it]
+**Data:** In-Sample only (2021-2023, N=~2,505)
 **Results:**
 | Bucket | N | Win Rate | Mean Return | Median |
 |--------|---|----------|-------------|--------|
@@ -74,4 +76,5 @@ Always structure findings as:
 - Officer presence in `top_insiders` (CEO, CFO, COO, VP keywords)
 - Year/seasonality effects
 - Price level (`price_at_entry`)
+- Sector effects (`sic_code`, `sic_description`)
 - Cross-factor interactions (VPI x num_insiders, VPI x officer_present)

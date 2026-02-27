@@ -96,7 +96,7 @@ All DB access via SQLAlchemy engine from `src/config.get_engine()` (singleton, l
 Strategy discovery infrastructure for agent-driven experiments.
 
 - `strategy.py` — `Strategy` dataclass (combines `SignalFilter`, `PositionSizing`, `ExitRules`). Serializable via `to_dict()`/`from_dict()`
-- `data_explorer.py` — `load_enriched_signals()` loads all 4,143 signals as DataFrame. `compute_factor_stats()` for quintile analysis. `cross_tabulate()` for 2D factor interaction
+- `data_explorer.py` — `load_enriched_signals()` loads all 4,143 signals. `load_in_sample_signals()` loads IS-only (2021-2023, ~2,505 signals) — agents MUST use this for factor discovery. `split_is_oos()` splits full dataset into (IS, OOS) tuple. `compute_factor_stats()` for quintile analysis. `cross_tabulate()` for 2D factor interaction
 - `portfolio_simulator.py` — `run_simulation(strategy, signals, capital)` → `SimulationResult`. `run_yearly_breakdown()` for per-year analysis. `compare_strategies()` for head-to-head
 - `experiment_tracker.py` — `log_experiment()` appends to `exports/research/experiments.json`. `get_best_experiments()` for leaderboard
 

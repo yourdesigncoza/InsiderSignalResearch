@@ -62,19 +62,52 @@ def load_enriched_signals(
     return df.reset_index(drop=True)
 
 
+def split_is_oos(
+    df: pd.DataFrame,
+    is_years: tuple[int, ...] = (2021, 2022, 2023),
+    oos_years: tuple[int, ...] = (2024, 2025),
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Split signals into In-Sample and Out-of-Sample sets by entry_date year.
+
+    Args:
+        df: Full signals DataFrame (must have 'entry_date' column).
+        is_years: Years for in-sample (factor discovery). Default 2021-2023.
+        oos_years: Years for out-of-sample (validation). Default 2024-2025.
+
+    Returns:
+        (is_df, oos_df) tuple of DataFrames.
+    """
+    year = df["entry_date"].dt.year
+    is_df = df[year.isin(is_years)].copy().reset_index(drop=True)
+    oos_df = df[year.isin(oos_years)].copy().reset_index(drop=True)
+    return is_df, oos_df
+
+
+def load_in_sample_signals(enrich_from_db: bool = False) -> pd.DataFrame:
+    """
+    Load only the In-Sample split (2021-2023) for factor discovery.
+
+    Agents MUST use this for Phases 1-4 to prevent data leakage.
+    The OOS set (2024-2025) should only be accessed via split_is_oos()
+    during validation phases.
+    """
+    df = load_enriched_signals(enrich_from_db=enrich_from_db)
+    is_df, _ = split_is_oos(df)
+    return is_df
+
+
 def _enrich_with_sector(df: pd.DataFrame) -> pd.DataFrame:
     """Join SIC code and sector info from the sector_lookup table."""
     engine = get_engine()
-    query = text("SELECT cik, sic_code, sector_name FROM sector_lookup")
+    query = text("SELECT issuer_cik, sic_code, sic_description FROM sector_lookup")
     with engine.connect() as conn:
         sector_df = pd.read_sql(query, conn)
 
-    sector_df["cik"] = sector_df["cik"].astype(str).str.zfill(10)
+    sector_df["issuer_cik"] = sector_df["issuer_cik"].astype(str).str.zfill(10)
     df["issuer_cik"] = df["issuer_cik"].astype(str).str.zfill(10)
 
-    return df.merge(sector_df, left_on="issuer_cik", right_on="cik", how="left").drop(
-        columns=["cik"], errors="ignore"
-    )
+    return df.merge(sector_df, on="issuer_cik", how="left")
 
 
 def compute_factor_stats(
