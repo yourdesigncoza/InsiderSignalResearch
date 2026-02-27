@@ -122,6 +122,8 @@ class ExitRules:
     hold_days: int = 90
     stop_loss_pct: Optional[float] = None  # e.g. 15.0 means exit at -15%
     take_profit_pct: Optional[float] = None  # e.g. 30.0 means exit at +30%
+    trailing_stop_pct: Optional[float] = None  # e.g. 10.0 means trail 10% from peak
+    trailing_stop_activation_pct: Optional[float] = None  # e.g. 5.0 means activate after +5%
 
 
 @dataclass
