@@ -29,16 +29,18 @@ Task 1: "Profile IS dataset — find top 5 predictive factors (IS only: 2021-202
 Task 2: "Generate 3-5 testable hypotheses from IS profiling" (assign: strategy-lead)
 Task 3: "Test each factor via quintile analysis on IS data" (assign: data-analyst, blocked by: 2)
 Task 4: "Assemble 3-5 candidate strategies with blocked_sectors" (assign: strategy-lead, blocked by: 3)
-Task 5: "Simulate each strategy — IS and OOS separately" (assign: backtester, blocked by: 4)
-Task 6: "Stress-test top strategies (OOS is truly unseen)" (assign: critic, blocked by: 5)
-Task 7: "Write investment_plan.md" (assign: strategy-lead, blocked by: 6)
+Task 5: "Optimize exit rules (stop/TP/trailing) for best strategy on IS" (assign: exit-optimizer, blocked by: 4)
+Task 6: "Simulate with optimized exits — IS and OOS separately" (assign: backtester, blocked by: 5)
+Task 7: "Stress-test top strategies (OOS is truly unseen)" (assign: critic, blocked by: 6)
+Task 8: "Write investment_plan.md" (assign: strategy-lead, blocked by: 7)
 ```
 
 ### Step 3: Spawn Agents
 
-Spawn 3 teammate agents via Task tool:
+Spawn 4 teammate agents via Task tool:
 - `data-analyst` (subagent_type: general-purpose, agent: data-analyst)
 - `backtester` (subagent_type: general-purpose, agent: backtester)
+- `exit-optimizer` (subagent_type: general-purpose, agent: exit-optimizer)
 - `critic` (subagent_type: general-purpose, agent: critic)
 
 The strategy-lead role is played by the main orchestrating agent.
@@ -65,6 +67,16 @@ Phase 3: SendMessage to data-analyst →
   Wait for quintile analysis results
 
 Phase 4: Lead designs Strategy objects (all with blocked_sectors=list(get_blocked_sic_codes()))
+
+Phase 4.5: SendMessage to exit-optimizer →
+  "Optimize exit rules for this strategy on IS data:
+   from src.research.data_explorer import load_enriched_signals, split_is_oos
+   from src.research.daily_simulator import run_daily_simulation
+   full_df = load_enriched_signals(enrich_from_db=True)
+   is_df, oos_df = split_is_oos(full_df)
+   Grid-search stop/TP/trailing combos. Report top 10 IS, validate top 3 OOS.
+   [Strategy code]"
+  Wait for exit optimization results
 
 Phase 5: SendMessage to backtester →
   "Simulate these strategies on IS and OOS separately:

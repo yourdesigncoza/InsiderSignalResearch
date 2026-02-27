@@ -53,8 +53,11 @@ strategy = Strategy(
     exit_rules=ExitRules(hold_days=90),
 )
 
-# Simulate
+# Simulate (3-checkpoint approximation)
 from src.research.portfolio_simulator import run_simulation, run_yearly_breakdown, compare_strategies
+
+# Simulate (daily-resolution — for exit optimization)
+from src.research.daily_simulator import run_daily_simulation
 
 # Track experiments
 from src.research.experiment_tracker import log_experiment, get_best_experiments
@@ -66,9 +69,10 @@ from src.research.experiment_tracker import log_experiment, get_best_experiments
 2. **Phase 2 (IS only)** — Generate 3-5 testable hypotheses from analyst findings
 3. **Phase 3 (IS only)** — Direct Data Analyst to test each factor individually (quintile analysis)
 4. **Phase 4 (IS only)** — Assemble 3-5 candidate Strategy objects (all with blocked_sectors)
-5. **Phase 5 (IS + OOS separate)** — Direct Backtester to simulate each with $100K on IS and OOS separately
-6. **Phase 6 (OOS validation)** — Direct Critic to stress-test top strategies (OOS is truly unseen)
-7. **Phase 7** — Write `exports/research/investment_plan.md`
+5. **Phase 4.5 (IS only)** — Direct Exit Optimizer to find optimal stop/TP/trailing for best strategy
+6. **Phase 5 (IS + OOS separate)** — Direct Backtester to simulate with optimized exits on IS and OOS separately
+7. **Phase 6 (OOS validation)** — Direct Critic to stress-test top strategies (OOS is truly unseen)
+8. **Phase 7** — Write `exports/research/investment_plan.md`
 
 ## Communication Protocol
 
